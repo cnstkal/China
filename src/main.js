@@ -328,7 +328,7 @@ function filtered() {
   let list = state.items.filter((it) => {
     if (!!it.china !== state.china) return false;
     if (!inZone(it)) return false;
-    if (state.verdict !== 'all' && it.verdict !== state.verdict) return false;
+    if (state.zone !== 'place' && state.verdict !== 'all' && it.verdict !== state.verdict) return false; // 장소는 추천·비추 없음
     if (state.category !== 'all' && it.category !== state.category) return false;
     if (state.own === 'bought' && !it.bought) return false;
     if (state.own === 'notyet' && it.bought) return false;
@@ -356,7 +356,7 @@ function render() {
   const cats = categories();
   if (state.category !== 'all' && !cats.includes(state.category)) state.category = 'all';
   const scoped = state.items.filter((i) => !!i.china === state.china && inZone(i));
-  const countIn = (c) => scoped.filter((i) => i.category === c && (state.verdict === 'all' || i.verdict === state.verdict)).length;
+  const countIn = (c) => scoped.filter((i) => i.category === c && (state.zone === 'place' || state.verdict === 'all' || i.verdict === state.verdict)).length;
   $('#catChips').innerHTML =
     `<button data-c="all" class="${state.category === 'all' ? 'on' : ''}">전체</button>` +
     cats.map((c) => `<button data-c="${esc(c)}" class="${state.category === c ? 'on' : ''}">${esc(c)}<small>${countIn(c)}</small></button>`).join('') +
@@ -365,7 +365,7 @@ function render() {
   // 화장품을 고르면 세부 카테고리 칩을 한 줄 더 보여줌 (있는 것만)
   const subBox = $('#subChips');
   if (subNames(state.category)) {
-    const inCat = scoped.filter((i) => i.category === state.category && (state.verdict === 'all' || i.verdict === state.verdict));
+    const inCat = scoped.filter((i) => i.category === state.category && (state.zone === 'place' || state.verdict === 'all' || i.verdict === state.verdict));
     const subs = subNames(state.category).filter((n) => inCat.some((i) => i.sub === n));
     if (state.sub !== 'all' && !subs.includes(state.sub)) state.sub = 'all';
     subBox.innerHTML = `<button data-s="all" class="${state.sub === 'all' ? 'on' : ''}">전체</button>` +
@@ -404,7 +404,7 @@ function card(it) {
     <button class="card ${vi.cls}${it.bought ? ' bought' : ''}" data-id="${esc(it.id)}">
       <span class="thumb">${photo ? `<img src="${esc(thumb(photo, 300))}" alt="" loading="lazy" />` : icon('box')}</span>
       <span class="body">
-        <span class="meta"><b class="v">${vi.label}</b>${esc(it.category || '')}${it.sub ? ` · ${esc(it.sub)}` : ''}${it.region ? `<em class="region-tag">${icon('pin', 'ic sm')}${esc(it.region)}</em>` : ''}${it.china && !CHINA_APP ? '<em class="cn-tag">중국구매</em>' : ''}${it.bought ? '<em class="bought-tag">구매함</em>' : ''}</span>
+        <span class="meta">${isPlace(it.category) ? '' : `<b class="v">${vi.label}</b>`}${esc(it.category || '')}${it.sub ? ` · ${esc(it.sub)}` : ''}${it.region ? `<em class="region-tag">${icon('pin', 'ic sm')}${esc(it.region)}</em>` : ''}${it.china && !CHINA_APP ? '<em class="cn-tag">중국구매</em>' : ''}${it.bought ? '<em class="bought-tag">구매함</em>' : ''}</span>
         <strong class="name">${esc(it.name)}</strong>
         ${point ? `<span class="point">${icon(it.verdict === 'not' ? 'minus' : 'check', 'ic sm')}<span>${esc(point)}</span></span>` : ''}
       </span>
@@ -441,7 +441,7 @@ function renderDetail(it) {
     </div>
     <div class="sheet-body detail ${vi.cls}">
       ${it.photos?.length ? `<div class="gallery">${it.photos.map((p) => `<a href="${esc(p)}" target="_blank" rel="noopener"><img src="${esc(thumb(p, 900))}" alt="" /></a>`).join('')}</div>` : ''}
-      <p class="d-meta"><b class="v">${icon(vi.icon, 'ic sm')}${vi.label}템</b>${esc(it.category || '')}${it.sub ? ` · ${esc(it.sub)}` : ''}${it.region ? `<em class="region-tag">${icon('pin', 'ic sm')}${esc(it.region)}</em>` : ''}${it.china && !CHINA_APP ? '<em class="cn-tag">중국구매</em>' : ''}${it.bought ? '<em class="bought-tag">구매함</em>' : ''}</p>
+      <p class="d-meta">${isPlace(it.category) ? '' : `<b class="v">${icon(vi.icon, 'ic sm')}${vi.label}템</b>`}${esc(it.category || '')}${it.sub ? ` · ${esc(it.sub)}` : ''}${it.region ? `<em class="region-tag">${icon('pin', 'ic sm')}${esc(it.region)}</em>` : ''}${it.china && !CHINA_APP ? '<em class="cn-tag">중국구매</em>' : ''}${it.bought ? '<em class="bought-tag">구매함</em>' : ''}</p>
       <h3 class="d-name">${esc(it.name)}</h3>
       ${head !== null ? `<p class="d-price"><b>${head.toLocaleString('ko-KR')}</b>원${headCny != null ? `<span class="cny">${fmtCny(headCny)}</span>` : ''}${showLow && priced.length > 1 ? '<i>최저가</i>' : ''}</p>` : ''}
 
@@ -625,6 +625,7 @@ function fillRegionList() {
 function syncCategoryUI() {
   const c = $('#catSelect').value;
   $('#restFields').hidden = c !== REST;
+  $('#verdictSeg').hidden = isPlace(c); // 장소는 추천·비추 안 고름
   $('#quickShops').hidden = c !== BEAUTY || !QUICK_SHOPS.length;
   const names = subNames(c);
   $('#subField').hidden = !names;
@@ -1058,6 +1059,7 @@ $('#zoneTabs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.dataset.z === state.zone) return;
   state.zone = b.dataset.z;
+  $('#verdictTabs').hidden = state.zone === 'place';
   state.category = 'all'; state.sub = 'all';
   document.querySelectorAll('#zoneTabs button').forEach((x) => x.classList.toggle('on', x === b));
   render();

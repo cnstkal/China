@@ -395,10 +395,11 @@ body.cn .seg { grid-template-columns: 1fr 1fr; }
 .region-tag .ic { width: 13px; height: 13px; }
 
 /* ───────── 위시템 / 장소 큰 탭 ───────── */
-.zone { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 12px 20px 10px; }
+.zone { display: inline-grid; grid-template-columns: auto auto; gap: 4px; margin: 10px 20px 2px; padding: 3px; border-radius: 999px; background: var(--bg); }
 .zone button {
-  font: inherit; font-size: 16px; font-weight: 800; letter-spacing: -0.02em;
-  padding: 11px 0; border-radius: var(--r-md); border: 1.5px solid var(--line);
+  font: inherit; font-size: 13px; font-weight: 700; letter-spacing: -0.02em;
+  padding: 5px 14px; border-radius: 999px; border: 0;
   background: var(--bg); color: var(--mute); cursor: pointer; transition: background-color .2s, color .2s, border-color .2s;
 }
-.zone button.on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.zone button.on { background: var(--brand); color: var(--brand-ink); }
+.tabs[hidden], .seg[hidden] { display: none !important; }
