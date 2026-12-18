@@ -1,6 +1,6 @@
-# 중국 추천템 노트
+# 중국 위시리스트
 
-[추천템 노트](https://github.com/cnstkal/Review)와 기능은 똑같고, 빨강·금색 디자인으로 중국에서 살 수 있는 템만 모아 보는 앱입니다.
+[추천템 노트](https://github.com/cnstkal/Review)와 같은 코드로 만든, 중국에서 사고 싶은 위시템을 모아 두는 앱입니다. 추천/애매/비추 구분은 없고 빨강·금색 디자인이에요.
 
 - 주소: https://cnstkal.github.io/China/
 - 데이터는 추천템 노트와 같은 Firebase를 씁니다. 여기서 등록한 템은 `china: true`로 저장되고, 추천템 노트에는 나오지 않아요.
