@@ -24,6 +24,7 @@ const ICONS = {
 const icon = (name, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
 const REST = '식당';
+const SPOT = '관광지';
 const BEAUTY = '화장품';
 
 // 화장품 세부 카테고리: 이름에 들어간 단어로 자동 분류 (위에 있는 것부터 먼저 검사)
@@ -210,6 +211,11 @@ function parsePrice(str) {
   return Number.isFinite(v) && v > 0 && v <= MAX_PRICE ? v : null;
 }
 
+const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
+// 식당 가격대: ¥50~120 (약 1만~2만4천원)
+const rangeText = (a, b) => (a == null && b == null ? '' : a != null && b != null && a !== b ? `¥${a}~${b}` : `¥${a ?? b}${a == null ? ' 이하' : b == null ? ' 이상' : ''}`);
+const rangeKrw = (a, b) => [a, b].filter((x) => x != null).sort((x, y) => x - y).map((x) => toKrw(x).toLocaleString('ko-KR')).join('~') + '원';
+
 // 파는 곳 이름에서 '매장'은 무조건 뺌 (예: '허마 매장' → '허마')
 const noStore = (v) => { const t = String(v ?? '').replace(/\s*(일부\s*)?매장/g, ' ').replace(/\s+/g, ' ').trim(); return t || String(v ?? '').trim(); };
 
@@ -239,6 +245,9 @@ function normalizeItem(id, raw = {}) {
     photos: asArray(raw.photos).map(String).filter((u) => safeUrl(u)),
     hours: asArray(raw.hours).map(String).filter(Boolean),
     menus: asArray(raw.menus).map(String).filter(Boolean),
+    features: asArray(raw.features).map(String).filter(Boolean),
+    priceMin: num(raw.priceMin), priceMax: num(raw.priceMax), // 식당 가격대 (위안)
+    foodType: String(raw.foodType ?? '').trim(), spotType: String(raw.spotType ?? '').trim(), fee: String(raw.fee ?? '').trim(),
     china: !!raw.china,
     region: String(raw.region ?? '').trim(), // 중국 앱: 지역(도시) — 비어 있으면 없는 것
     bought: !!raw.bought,
@@ -334,7 +343,7 @@ function filtered() {
     if (state.own === 'notyet' && it.bought) return false;
     if (subNames(state.category) && state.sub !== 'all' && it.sub !== state.sub) return false;
     if (!q) return true;
-    const hay = [it.name, it.nameEn, it.nameZh, it.address, it.region, it.category, it.sub, it.memo, it.sourceBy, ...(it.pros || []), ...(it.cons || []), ...(it.menus || []),
+    const hay = [it.name, it.nameEn, it.nameZh, it.address, it.region, it.category, it.sub, it.memo, it.sourceBy, ...(it.pros || []), ...(it.cons || []), ...(it.menus || []), ...(it.features || []), it.foodType, it.spotType, it.fee,
       ...(it.shops || []).map((s) => s.name)].join(' ').toLowerCase();
     return hay.includes(q);
   });
@@ -399,6 +408,7 @@ function card(it) {
   const shopN = (it.shops || []).length;
   const cny = (it.shops || []).find((x) => typeof x.price === 'number')?.cny;
   const vi = vInfo(it);
+  if (isPlace(it.category)) return placeCard(it);
   const point = it.verdict === 'not' ? it.cons?.[0] : it.pros?.[0];
   return `
     <button class="card ${vi.cls}${it.bought ? ' bought' : ''}" data-id="${esc(it.id)}">
@@ -412,6 +422,41 @@ function card(it) {
         ? `<b>${price.toLocaleString('ko-KR')}<small>원</small></b>${cny != null ? `<i>${fmtCny(cny)}</i>` : ''}${shopN > 1 ? `<i>${shopN}곳</i>` : ''}`
         : '<i>가격 미정</i>'}</span>
     </button>`;
+}
+
+// 장소 카드: 종류 + 대표메뉴/특징, 오른쪽엔 가격대·입장료
+function placeCard(it) {
+  const photo = it.photos?.[0];
+  const rest = it.category === REST;
+  const kind = rest ? it.foodType : it.spotType;
+  const point = rest ? it.menus.slice(0, 3).join(' · ') : it.features[0];
+  const right = rest ? rangeText(it.priceMin, it.priceMax) : it.fee;
+  return `
+    <button class="card place${it.bought ? ' bought' : ''}" data-id="${esc(it.id)}">
+      <span class="thumb">${photo ? `<img src="${esc(thumb(photo, 300))}" alt="" loading="lazy" />` : icon('pin')}</span>
+      <span class="body">
+        <span class="meta">${esc(it.category || '')}${kind ? ` · ${esc(kind)}` : ''}${it.region ? `<em class="region-tag">${icon('pin', 'ic sm')}${esc(it.region)}</em>` : ''}${it.bought ? '<em class="bought-tag">가 봄</em>' : ''}</span>
+        <strong class="name">${esc(it.name)}</strong>
+        ${point ? `<span class="point">${icon('check', 'ic sm')}<span>${esc(point)}</span></span>` : ''}
+      </span>
+      <span class="pr">${right ? `<b class="pl">${esc(right)}</b>${rest ? `<i>${rangeKrw(it.priceMin, it.priceMax)}</i>` : ''}` : ''}</span>
+    </button>`;
+}
+
+// 장소 상세 정보
+function placeInfo(it) {
+  const rest = it.category === REST;
+  const row = (k, v) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
+  const addr = it.address ? `<a href="${esc(mapUrl(it.address))}" target="_blank" rel="noopener">${esc(it.address)}${icon('ext', 'ic sm')}</a>` : '';
+  const facts = rest
+    ? row('종류', esc(it.foodType)) + row('운영시간', it.hours.map(esc).join('<br>')) +
+      row('가격대', it.priceMin != null || it.priceMax != null ? `${esc(rangeText(it.priceMin, it.priceMax))} <small class="cny">약 ${rangeKrw(it.priceMin, it.priceMax)}</small>` : '') + row('주소', addr)
+    : row('종류', esc(it.spotType)) + row('운영시간', it.hours.map(esc).join('<br>')) + row('입장료', esc(it.fee)) + row('주소', addr);
+  const extra = rest
+    ? (it.menus.length ? `<h5 class="sub">대표메뉴</h5><ul class="menus">${it.menus.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '')
+    : (it.features.length ? `<h5 class="sub">특징</h5><ul class="feats">${it.features.map((x) => `<li>${icon('check', 'ic sm')}<span>${esc(x)}</span></li>`).join('')}</ul>` : '');
+  return facts || extra ? `<section class="blk rest-blk"><h4>${rest ? '식당 정보' : '관광지 정보'}</h4><dl class="facts">${facts}</dl>${extra}</section>`
+    : '<p class="muted">적은 정보가 없어요</p>';
 }
 
 /* ---------- 상세 화면 ---------- */
@@ -445,21 +490,11 @@ function renderDetail(it) {
       <h3 class="d-name">${esc(it.name)}</h3>
       ${head !== null ? `<p class="d-price"><b>${head.toLocaleString('ko-KR')}</b>원${headCny != null ? `<span class="cny">${fmtCny(headCny)}</span>` : ''}${showLow && priced.length > 1 ? '<i>최저가</i>' : ''}</p>` : ''}
 
-      <div class="pc">
+      ${isPlace(it.category) ? placeInfo(it) : `<div class="pc">
         <section class="pros"><h4>장점</h4>${list(it.pros, 'check')}</section>
         <section class="cons"><h4>단점</h4>${list(it.cons, 'minus')}</section>
       </div>
 
-      ${it.category === REST && (it.nameEn || it.nameZh || it.address || it.hours?.length || it.priceRange || it.menus?.length) ? `
-      <section class="blk rest-blk"><h4>식당 정보</h4>
-        ${it.nameEn || it.nameZh ? `<p class="rn">${esc([it.nameEn, it.nameZh].filter(Boolean).join(' · '))}</p>` : ''}
-        <dl class="facts">
-          ${it.priceRange ? `<div><dt>가격대</dt><dd>${esc(it.priceRange)}</dd></div>` : ''}
-          ${it.address ? `<div><dt>위치</dt><dd><a href="${esc(mapUrl(it.address))}" target="_blank" rel="noopener">${esc(it.address)}${icon('ext', 'ic sm')}</a></dd></div>` : ''}
-          ${it.hours?.length ? `<div><dt>영업시간</dt><dd>${it.hours.map((h) => esc(h)).join('<br>')}</dd></div>` : ''}
-        </dl>
-        ${it.menus?.length ? `<h5 class="sub">대표메뉴</h5><ul class="menus">${it.menus.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-      </section>` : ''}
       ${shops.length ? `<section class="blk"><h4>파는 곳</h4>
         ${priced.length > 1 ? (showLow
           ? `<p class="low-box">${icon('check', 'ic sm')}<span><b>${esc(lowShop.name || '파는 곳')}</b>이(가) 제일 싸요${gap ? ` · 최대 ${gap.toLocaleString('ko-KR')}원 차이` : ''}</span><button type="button" class="link" data-low>접기</button></p>`
@@ -472,12 +507,12 @@ function renderDetail(it) {
           ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${nm}${icon('ext', 'ic sm')}</a>` : `<span class="shop-nm">${nm}</span>`}
           <span class="dots" aria-hidden="true"></span>
           <b>${s.cny != null ? `<small class="cny">${fmtCny(s.cny)}</small>` : ''}${s.price !== null ? s.price.toLocaleString('ko-KR') + '원' : '-'}</b></li>`;
-      }).join('')}</ul></section>` : ''}
+      }).join('')}</ul></section>` : ''}`}
 
       ${it.sourceBy || src ? `<section class="blk"><h4>출처</h4><p>${esc(it.sourceBy || '')}${src ? ` <a href="${esc(src)}" target="_blank" rel="noopener">원본 보기${icon('ext', 'ic sm')}</a>` : ''}</p></section>` : ''}
       ${it.memo ? `<section class="blk"><h4>메모</h4><p class="memo">${esc(it.memo)}</p></section>` : ''}
 
-      <button type="button" class="bought-btn ${it.bought ? 'on' : ''}" data-bought aria-pressed="${it.bought}">${icon('check', 'ic sm')}${it.bought ? '구매함' : '구매했으면 눌러주세요'}</button>
+      <button type="button" class="bought-btn ${it.bought ? 'on' : ''}" data-bought aria-pressed="${it.bought}">${icon('check', 'ic sm')}${isPlace(it.category) ? (it.bought ? '가 봤어요' : '가 봤으면 눌러주세요') : it.bought ? '구매함' : '구매했으면 눌러주세요'}</button>
       <button type="button" class="del" data-delete>이 템 삭제</button>
     </div>`;
 }
@@ -597,6 +632,30 @@ function setFormVerdict(v) {
   document.querySelectorAll('#verdictSeg button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
 }
 
+// 장소 정보 모으기 (식당/관광지가 아니면 빈 값)
+function placeData(c) {
+  const rest = c === REST, spot = c === SPOT;
+  let a = num(form.priceMin.value), b = num(form.priceMax.value);
+  if (a != null && b != null && a > b) [a, b] = [b, a];
+  return {
+    address: rest || spot ? form.address.value.trim() : '',
+    hours: rest || spot ? lines(form.hours.value) : [],
+    foodType: rest ? form.foodType.value.trim() : '',
+    priceMin: rest ? a : null,
+    priceMax: rest ? b : null,
+    menus: rest ? [1, 2, 3].map((n) => form['menu' + n].value.trim()).filter(Boolean) : [],
+    spotType: spot ? form.spotType.value.trim() : '',
+    fee: spot ? form.fee.value.trim() : '',
+    features: spot ? listLines(form.features.value) : [],
+  };
+}
+function updateRangeKrw() {
+  const a = num(form.priceMin.value), b = num(form.priceMax.value);
+  $('#rangeKrw').textContent = a != null || b != null ? `약 ${rangeKrw(a, b)}` : '';
+}
+form.priceMin.addEventListener('input', updateRangeKrw);
+form.priceMax.addEventListener('input', updateRangeKrw);
+
 // 장점만 → 추천, 단점만 → 비추, 둘 다 → 애매 (둘 다 비면 그대로)
 function autoVerdict() {
   if (CHINA_APP) {
@@ -624,8 +683,12 @@ function fillRegionList() {
 
 function syncCategoryUI() {
   const c = $('#catSelect').value;
-  $('#restFields').hidden = c !== REST;
-  $('#verdictSeg').hidden = isPlace(c); // 장소는 추천·비추 안 고름
+  // 장소(식당·관광지)는 장단점·추천·파는 곳 대신 장소 정보를 적음
+  const place = isPlace(c);
+  $('#restFields').hidden = !place;
+  $('#placeTitle').textContent = c === SPOT ? '관광지 정보' : '식당 정보';
+  document.querySelectorAll('#restFields [data-for]').forEach((el) => { el.hidden = el.dataset.for !== (c === SPOT ? 'spot' : 'rest'); });
+  ['#verdictSeg', '#prosField', '#consField', '#shopsField'].forEach((q) => { $(q).hidden = place; });
   $('#quickShops').hidden = c !== BEAUTY || !QUICK_SHOPS.length;
   const names = subNames(c);
   $('#subField').hidden = !names;
@@ -661,8 +724,8 @@ $('#quickShops').addEventListener('click', (e) => {
 
 // 원클릭 붙여넣기: 클립보드의 "이름: / 판매처: / 가격: / 카테고리:" 양식을 읽어 등록 화면을 채움
 function parseClip(text) {
-  const KEYS = { 이름: 'name', 제품명: 'name', 상품명: 'name', 제품: 'name', 판매처: 'shop', 구매처: 'shop', 파는곳: 'shop', 가격: 'price', 카테고리: 'category', 지역: 'region', 도시: 'region', 세부카테고리: 'sub', 세부: 'sub', 장점: 'pros', 단점: 'cons' };
-  const LIST = { pros: true, cons: true };
+  const KEYS = { 이름: 'name', 제품명: 'name', 상품명: 'name', 제품: 'name', 판매처: 'shop', 구매처: 'shop', 파는곳: 'shop', 가격: 'price', 카테고리: 'category', 지역: 'region', 도시: 'region', 세부카테고리: 'sub', 세부: 'sub', 장점: 'pros', 단점: 'cons', 운영시간: 'hours', 영업시간: 'hours', 가격대: 'range', 음식점종류: 'kind', 음식종류: 'kind', 종류: 'kind', 대표메뉴: 'menus', 메뉴: 'menus', 주소: 'address', 위치: 'address', 입장료: 'fee', 특징: 'features' };
+  const LIST = { pros: true, cons: true, menus: true, features: true };
   // 한 줄에 여러 개면 쉼표·슬래시 등으로 나눔. 줄머리 기호(-, •, ·)는 제거
   const items = (v) => listLines(String(v).split(/,(?!\d{3}(?!\d))|[，、;]|\s\/\s/).join('\n'));
   // "판매처: 올리브영 가격: 16,800원 카테고리: 화장품"처럼 한 줄에 여러 항목이 있어도 나눔
@@ -725,6 +788,7 @@ async function pasteNew() {
   form.itemName.value = d.name;
   if (d.category) fillCategorySelect(d.category);
   // 중국 앱에서는 "35위안·¥35·35元"이나 단위 없는 숫자를 위안으로, "원"이 붙으면 원으로 봄
+  if (isPlace($('#catSelect').value)) { fillPlace(d); checkDup(); toast('채웠어요. 내용을 확인하고 저장하세요.'); return; }
   const yuanPrice = CHINA_APP && d.price && (isYuan(d.price) || !/원/.test(d.price));
   const shopData = yuanPrice ? { name: d.shop || '', cny: parseCny(d.price), price: null } : { name: d.shop || '', price: parsePrice(d.price) };
   if (!CHINA_APP || !yuanPrice) shopData.cny = null;
@@ -741,6 +805,24 @@ async function pasteNew() {
   toast('채웠어요. 내용을 확인하고 저장하세요.');
 }
 $('#pasteNew').addEventListener('click', pasteNew);
+
+// 붙여넣기: 식당·관광지 정보 채우기
+function fillPlace(d) {
+  const c = $('#catSelect').value;
+  if (CHINA_APP && d.region) form.region.value = String(d.region).trim();
+  if (d.address) form.address.value = d.address;
+  if (d.hours) form.hours.value = d.hours;
+  if (c === REST) {
+    if (d.kind) form.foodType.value = d.kind;
+    const r = d.range || d.price;
+    if (r) { const ns = String(r).replace(/,/g, '').match(/\d+(?:\.\d+)?/g) || []; form.priceMin.value = ns[0] ?? ''; form.priceMax.value = ns[1] ?? ''; updateRangeKrw(); }
+    (d.menus || []).slice(0, 3).forEach((m, i) => { form['menu' + (i + 1)].value = m; });
+  } else {
+    if (d.kind) form.spotType.value = d.kind;
+    if (d.fee) form.fee.value = d.fee;
+    if (d.features) form.features.value = d.features.join('\n');
+  }
+}
 
 function shopRow(s = {}) {
   const row = document.createElement('div');
@@ -882,12 +964,16 @@ function openForm(it = null) {
   form.memo.value = it?.memo ?? '';
   form.region.value = it?.region ?? '';
   fillRegionList();
-  form.nameEn.value = it?.nameEn ?? '';
-  form.nameZh.value = it?.nameZh ?? '';
   form.address.value = it?.address ?? '';
   form.hours.value = (it?.hours || []).join('\n');
-  form.priceRange.value = it?.priceRange ?? '';
-  form.menus.value = (it?.menus || []).join('\n');
+  form.foodType.value = it?.foodType ?? '';
+  form.spotType.value = it?.spotType ?? '';
+  form.fee.value = it?.fee ?? '';
+  form.priceMin.value = it?.priceMin ?? '';
+  form.priceMax.value = it?.priceMax ?? '';
+  [1, 2, 3].forEach((n) => { form['menu' + n].value = it?.menus?.[n - 1] ?? ''; });
+  form.features.value = (it?.features || []).join('\n');
+  updateRangeKrw();
   state.formPhotos = (it?.photos || []).map((url) => ({ url }));
   renderFormPhotos();
   $('#shops').innerHTML = '';
@@ -929,25 +1015,21 @@ form.addEventListener('submit', async (e) => {
 
   const shops = collectForm().shops;
 
+  const place = isPlace(form.category.value);
   const data = {
     name,
-    verdict: state.formVerdict,
+    verdict: place ? 'rec' : state.formVerdict, // 장소는 추천·비추 없음
     category: form.category.value || '기타',
     sub: subNames(form.category.value) ? $('#subSelect').value : '',
-    pros: listLines(form.pros.value),
-    cons: listLines(form.cons.value),
-    shops,
+    pros: place ? [] : listLines(form.pros.value),
+    cons: place ? [] : listLines(form.cons.value),
+    shops: place ? [] : shops,
     photos: state.formPhotos.filter((p) => p.url).map((p) => p.url),
     sourceBy: form.sourceBy.value.trim(),
     sourceUrl: form.sourceUrl.value.trim(),
     memo: form.memo.value.trim(),
     region: CHINA_APP ? form.region.value.trim().slice(0, 30) : '',
-    nameEn: form.category.value === REST ? form.nameEn.value.trim() : '',
-    nameZh: form.category.value === REST ? form.nameZh.value.trim() : '',
-    address: form.category.value === REST ? form.address.value.trim() : '',
-    hours: form.category.value === REST ? lines(form.hours.value) : [],
-    priceRange: form.category.value === REST ? form.priceRange.value.trim() : '',
-    menus: form.category.value === REST ? lines(form.menus.value) : [],
+    ...placeData(form.category.value),
     bought: state.editingId ? !!state.items.find((i) => i.id === state.editingId)?.bought : false,
     china: state.editingId ? !!state.items.find((i) => i.id === state.editingId)?.china : state.china,
     updatedAt: serverTimestamp(),

@@ -394,12 +394,24 @@ body.cn .seg { grid-template-columns: 1fr 1fr; }
 .region-tag::before { content: ""; display: inline-block; width: 1px; height: 10px; background: var(--line); margin: 0 6px 0 0; }
 .region-tag .ic { width: 13px; height: 13px; }
 
-/* ───────── 위시템 / 장소 큰 탭 ───────── */
-.zone { display: inline-grid; grid-template-columns: auto auto; gap: 4px; margin: 10px 20px 2px; padding: 3px; border-radius: 999px; background: var(--bg); }
+/* ───────── 위시템 / 장소 전환 (상단 오른쪽) ───────── */
+.zone { display: inline-grid; grid-template-columns: auto auto; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(0,0,0,.16); flex-shrink: 0; align-self: center; }
 .zone button {
   font: inherit; font-size: 13px; font-weight: 700; letter-spacing: -0.02em;
-  padding: 5px 14px; border-radius: 999px; border: 0;
-  background: var(--bg); color: var(--mute); cursor: pointer; transition: background-color .2s, color .2s, border-color .2s;
+  padding: 6px 12px; border-radius: 999px; border: 0;
+  background: transparent; color: var(--brand-ink); opacity: .75; cursor: pointer; transition: background-color .2s, color .2s;
 }
-.zone button.on { background: var(--brand); color: var(--brand-ink); }
-.tabs[hidden], .seg[hidden] { display: none !important; }
+.zone button.on { background: var(--gold); color: var(--brand); opacity: 1; }
+.tabs[hidden], .seg[hidden], .field[hidden] { display: none !important; }
+
+/* 장소 입력 */
+.range { display: flex; align-items: center; gap: 8px; }
+.range input { flex: 1; min-width: 0; }
+.range b { font-weight: 700; color: var(--mute); }
+.range em { font-style: normal; font-weight: 700; font-size: 14px; color: var(--mute); }
+.menus3 { display: grid; gap: 6px; }
+.card .pr b.pl { font-size: 15px; }
+.feats { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.feats li { display: flex; gap: 8px; align-items: flex-start; }
+.feats .ic { margin-top: 3px; color: var(--accent); flex-shrink: 0; }
+.rest input, .rest textarea { background: var(--paper); }

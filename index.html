@@ -12,11 +12,11 @@
       <h1 id="title">중국 위시리스트</h1>
       <p id="sub"></p>
     </div>
+    <nav class="zone" id="zoneTabs" aria-label="위시템 / 장소"><button data-z="food" class="on">위시템</button><button data-z="place">장소</button></nav>
     
   </header>
 
   <div class="filters">
-    <nav class="zone" id="zoneTabs" aria-label="위시템 / 장소"><button data-z="food" class="on">위시템</button><button data-z="place">장소</button></nav>
     <nav class="tabs" id="verdictTabs" aria-label="추천 구분">
       <button data-v="all" class="on">전체</button>
       <button data-v="rec"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>추천</button>
@@ -71,7 +71,7 @@
       <div class="sheet-body">
         <button type="button" class="paste-in" id="pasteNew">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-          <span>클립보드에서 원클릭 채우기 <small>이름·판매처·가격·카테고리·장단점</small></span>
+          <span>클립보드에서 원클릭 채우기 <small>이름·판매처·가격·카테고리·장단점 / 장소는 주소·운영시간 등</small></span>
         </button>
         <div class="seg" id="verdictSeg">
           <button type="button" data-v="rec" class="on rec"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>추천템</button>
@@ -108,15 +108,20 @@
         </label>
 
         <section class="rest" id="restFields" hidden>
-          <p class="rest-title">식당 정보</p>
-          <label class="field"><span>영문 이름</span><input name="nameEn" placeholder="Example Kitchen" /></label>
-          <label class="field"><span>중문 이름</span><input name="nameZh" placeholder="示例餐厅" /></label>
-          <label class="field"><span>위치</span><input name="address" placeholder="예: 서울 성동구 성수이로 00" /></label>
-          <label class="field"><span>영업시간 <small>(한 줄에 하나씩)</small></span>
-            <textarea name="hours" rows="3" placeholder="월~금 11:30–21:00&#10;토·일 11:00–22:00"></textarea></label>
-          <label class="field"><span>가격대</span><input name="priceRange" placeholder="예: 1만5천 ~ 3만원" /></label>
-          <label class="field"><span>대표메뉴 <small>(한 줄에 하나씩, 가격은 뒤에)</small></span>
-            <textarea name="menus" rows="4" placeholder="돼지갈비 · 28,000원&#10;냉면 · 11,000원"></textarea></label>
+          <p class="rest-title" id="placeTitle">식당 정보</p>
+          <label class="field" data-for="rest"><span>음식점 종류</span><input name="foodType" list="foodTypeList" placeholder="예: 훠궈, 가정식, 일식" maxlength="30" /><datalist id="foodTypeList"><option value="중식"></option><option value="훠궈"></option><option value="쓰촨요리"></option><option value="광둥요리"></option><option value="딤섬"></option><option value="가정식"></option><option value="면 요리"></option><option value="꼬치·바비큐"></option><option value="길거리 음식"></option><option value="한식"></option><option value="일식"></option><option value="양식"></option><option value="카페"></option><option value="디저트"></option><option value="패스트푸드"></option></datalist></label>
+          <label class="field" data-for="spot"><span>종류</span><input name="spotType" list="spotTypeList" placeholder="예: 공원, 박물관" maxlength="30" /><datalist id="spotTypeList"><option value="공원"></option><option value="박물관"></option><option value="미술관"></option><option value="거리·골목"></option><option value="사찰"></option><option value="유적·고성"></option><option value="전망대"></option><option value="야경"></option><option value="테마파크"></option><option value="쇼핑"></option><option value="자연·산"></option><option value="동물원"></option></datalist></label>
+          <label class="field"><span>운영시간 <small>(한 줄에 하나씩)</small></span>
+            <textarea name="hours" rows="2" placeholder="매일 10:00–22:00"></textarea></label>
+          <div class="field" data-for="rest"><span>가격대 <small>(1인 기준)</small></span>
+            <div class="range"><input name="priceMin" inputmode="decimal" placeholder="최소" /><b>~</b><input name="priceMax" inputmode="decimal" placeholder="최대" /><em>위안</em></div>
+            <small class="s-krw" id="rangeKrw"></small></div>
+          <label class="field" data-for="spot"><span>입장료 <small>(없으면 비워 두기)</small></span><input name="fee" placeholder="예: 40위안, 무료" maxlength="60" /></label>
+          <div class="field" data-for="rest"><span>대표메뉴 <small>(3개까지)</small></span>
+            <div class="menus3"><input name="menu1" placeholder="메뉴 1" /><input name="menu2" placeholder="메뉴 2" /><input name="menu3" placeholder="메뉴 3" /></div></div>
+          <label class="field"><span>주소</span><input name="address" placeholder="예: 重庆市渝中区 解放碑" /></label>
+          <label class="field" data-for="spot"><span>특징 <small>(한 줄에 하나씩)</small></span>
+            <textarea name="features" rows="3" placeholder="야경이 예쁨&#10;저녁에 사람 많음"></textarea></label>
         </section>
 
         <div class="field">
@@ -128,12 +133,12 @@
           </label>
         </div>
 
-        <label class="field">
+        <label class="field" id="prosField">
           <span>장점 <small>(한 줄에 하나씩)</small></span>
           <textarea name="pros" rows="3" placeholder="촉촉함&#10;백탁 없음"></textarea>
         </label>
 
-        <label class="field">
+        <label class="field" id="consField">
           <span>단점 <small>(한 줄에 하나씩)</small></span>
           <textarea name="cons" rows="3" placeholder="향이 강함"></textarea>
         </label>
@@ -141,7 +146,7 @@
         <div class="quick-shops" id="quickShops" hidden>
           <span>빠른 선택</span>
         </div>
-        <div class="field">
+        <div class="field" id="shopsField">
           <span>파는 곳 · 가격</span>
           <div id="shops"></div>
           <p class="rate-note" id="rateNote" hidden></p>
