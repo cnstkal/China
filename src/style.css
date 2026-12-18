@@ -394,7 +394,7 @@ body.cn .seg { grid-template-columns: 1fr 1fr; }
 .region-tag::before { content: ""; display: inline-block; width: 1px; height: 10px; background: var(--line); margin: 0 6px 0 0; }
 .region-tag .ic { width: 13px; height: 13px; }
 
-/* ───────── 먹거리 / 식당·장소 큰 탭 ───────── */
+/* ───────── 위시템 / 장소 큰 탭 ───────── */
 .zone { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 12px 20px 10px; }
 .zone button {
   font: inherit; font-size: 16px; font-weight: 800; letter-spacing: -0.02em;

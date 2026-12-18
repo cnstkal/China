@@ -17,7 +17,7 @@ export const FIREBASE_CONFIG = {
 
 // 기본 카테고리 (생활용품·전자기기·구강·헤어·주방·입욕제·의류는 뺌)
 export const DEFAULT_CATEGORIES = ['식품', '화장품', '식당', '관광지', '패션', '기타'];
-// '식당·장소' 탭에 모이는 카테고리 (나머지는 '먹거리' 탭)
+// '장소' 탭에 모이는 카테고리 (나머지는 '위시템' 탭)
 export const PLACE_CATS = ['식당', '관광지'];
 // 빠른 선택 없음
 export const QUICK_SHOPS = [];

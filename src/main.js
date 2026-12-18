@@ -140,7 +140,7 @@ const store = {
 
 const state = {
   items: [],
-  zone: 'food', // 먹거리 / 식당·장소 탭
+  zone: 'food', // 위시템 / 장소 탭
   savedCategories: null, // Firestore에 저장된 목록 (없으면 기본값 사용)
   verdict: CHINA_APP ? 'rec' : 'all', // 중국 앱은 처음에 추천템만
   category: 'all',
