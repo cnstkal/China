@@ -1,7 +1,7 @@
 import 'pretendard/dist/web/static/pretendard.css';
 import './style.css';
 import { db, CLOUDINARY_CLOUD, CLOUDINARY_PRESET } from './firebase.js';
-import { CHINA_APP, APP_TITLE, OTHER_APP, DEFAULT_CATEGORIES, QUICK_SHOPS, CNY_RATE } from './app.js';
+import { CHINA_APP, APP_TITLE, OTHER_APP, DEFAULT_CATEGORIES, QUICK_SHOPS, CNY_RATE, PLACE_CATS } from './app.js';
 import {
   collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot,
   query, orderBy, serverTimestamp, setDoc,
@@ -140,6 +140,7 @@ const store = {
 
 const state = {
   items: [],
+  zone: 'food', // 먹거리 / 식당·장소 탭
   savedCategories: null, // Firestore에 저장된 목록 (없으면 기본값 사용)
   verdict: CHINA_APP ? 'rec' : 'all', // 중국 앱은 처음에 추천템만
   category: 'all',
@@ -253,12 +254,16 @@ function thumb(url, size = 500) {
   return url;
 }
 
-function categories() {
+function allCategories() {
   const base = state.savedCategories ?? DEFAULT_CATEGORIES;
   // 이 앱에 있는 템이 쓰는 카테고리만 (다른 앱 템의 카테고리는 안 섞음)
   const used = state.items.filter((i) => !!i.china === CHINA_APP).map((i) => i.category).filter(Boolean);
-  return [...new Set([...base, ...used])];
+  return [...new Set([...base, ...PLACE_CATS, ...used])];
 }
+// 먹거리 탭 / 식당·장소 탭
+const isPlace = (c) => PLACE_CATS.includes(c);
+const inZone = (it) => isPlace(it.category) === (state.zone === 'place');
+function categories() { return allCategories().filter((c) => isPlace(c) === (state.zone === 'place')); }
 
 // 처음 적은 파는 곳의 가격 (최저가는 눌러야만 보여 줌)
 function firstPrice(item) {
@@ -322,6 +327,7 @@ function filtered() {
   const q = state.search.trim().toLowerCase();
   let list = state.items.filter((it) => {
     if (!!it.china !== state.china) return false;
+    if (!inZone(it)) return false;
     if (state.verdict !== 'all' && it.verdict !== state.verdict) return false;
     if (state.category !== 'all' && it.category !== state.category) return false;
     if (state.own === 'bought' && !it.bought) return false;
@@ -349,7 +355,7 @@ function render() {
   // 카테고리 칩
   const cats = categories();
   if (state.category !== 'all' && !cats.includes(state.category)) state.category = 'all';
-  const scoped = state.items.filter((i) => !!i.china === state.china);
+  const scoped = state.items.filter((i) => !!i.china === state.china && inZone(i));
   const countIn = (c) => scoped.filter((i) => i.category === c && (state.verdict === 'all' || i.verdict === state.verdict)).length;
   $('#catChips').innerHTML =
     `<button data-c="all" class="${state.category === 'all' ? 'on' : ''}">전체</button>` +
@@ -580,7 +586,7 @@ $('#dupLoad').addEventListener('click', () => {
 });
 
 function fillCategorySelect(selected) {
-  const cats = categories();
+  const cats = allCategories();
   if (selected && !cats.includes(selected)) cats.push(selected);
   $('#catSelect').innerHTML = cats.map((c) => `<option ${c === selected ? 'selected' : ''}>${esc(c)}</option>`).join('');
   syncCategoryUI();
@@ -986,7 +992,7 @@ $('#newCatBtn').addEventListener('click', () => openCatManager());
 /* ---------- 카테고리 관리 ---------- */
 
 function renderCatList() {
-  $('#catList').innerHTML = categories().map((c) => {
+  $('#catList').innerHTML = allCategories().map((c) => {
     const n = state.items.filter((i) => i.category === c).length;
     return `<li><span>${esc(c)} <small>${n}개</small></span>
       <button type="button" class="x" data-c="${esc(c)}" ${n ? 'disabled title="이 카테고리에 템이 있어서 지울 수 없어요"' : ''}>삭제</button></li>`;
@@ -1003,7 +1009,7 @@ $('#catForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('#catInput').value.trim();
   if (!name) return;
-  const cats = categories();
+  const cats = allCategories();
   if (cats.includes(name)) { toast('이미 있는 카테고리예요.'); return; }
   $('#catInput').value = '';
   state.savedCategories = [...cats, name];
@@ -1015,7 +1021,7 @@ $('#catForm').addEventListener('submit', async (e) => {
 $('#catList').addEventListener('click', async (e) => {
   const b = e.target.closest('.x');
   if (!b || b.disabled) return;
-  state.savedCategories = categories().filter((c) => c !== b.dataset.c);
+  state.savedCategories = allCategories().filter((c) => c !== b.dataset.c);
   renderCatList();
   await saveCategories(state.savedCategories);
   if ($('#formDlg').open) fillCategorySelect($('#catSelect').value);
@@ -1047,6 +1053,15 @@ function applyApp() {
 }
 $('#addBtn').addEventListener('click', () => openForm());
 $('#emptyAdd').addEventListener('click', () => openForm());
+
+$('#zoneTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.dataset.z === state.zone) return;
+  state.zone = b.dataset.z;
+  state.category = 'all'; state.sub = 'all';
+  document.querySelectorAll('#zoneTabs button').forEach((x) => x.classList.toggle('on', x === b));
+  render();
+});
 
 $('#verdictTabs').addEventListener('click', (e) => {
   const b = e.target.closest('button');

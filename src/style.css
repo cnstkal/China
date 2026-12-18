@@ -393,3 +393,12 @@ body.cn .seg { grid-template-columns: 1fr 1fr; }
 .region-tag { display: inline-flex; align-items: center; gap: 2px; font-style: normal; font-weight: 700; color: var(--accent); }
 .region-tag::before { content: ""; display: inline-block; width: 1px; height: 10px; background: var(--line); margin: 0 6px 0 0; }
 .region-tag .ic { width: 13px; height: 13px; }
+
+/* ───────── 먹거리 / 식당·장소 큰 탭 ───────── */
+.zone { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 12px 20px 10px; }
+.zone button {
+  font: inherit; font-size: 16px; font-weight: 800; letter-spacing: -0.02em;
+  padding: 11px 0; border-radius: var(--r-md); border: 1.5px solid var(--line);
+  background: var(--bg); color: var(--mute); cursor: pointer; transition: background-color .2s, color .2s, border-color .2s;
+}
+.zone button.on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
